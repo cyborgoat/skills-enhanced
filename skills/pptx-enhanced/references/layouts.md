@@ -1,118 +1,197 @@
-# Page types and data shapes
+# Slide Types & Spec Schema (v3)
 
-Spec: `{ "title"?, "author"?, "density"?: "low|medium|high", "preset"?: "tech-insight", "theme"?: {"colors": {...}}, "slides": [ {type, ...} ] }`.
-Every slide also takes `title`, `subtitle`, `notes`, `density` (override), `kicker` (small section label above the title), `takeaway` (headline bar under the title) and `source` (9pt footer). Strings accept `**bold**`.
-Layout is automatic: text size adapts to the amount of content, blocks are centred, charts/tables/diagrams fill the body. Add content or switch type rather than adding spacing.
+Top-level deck spec:
+```json
+{
+  "title": "Deck Title",
+  "author": "Team Name",
+  "theme": "monochrome",
+  "mode": "presentation",
+  "slides": [ ... ]
+}
+```
 
-## Structure
+- `theme`: `"monochrome"` *(default)*, `"warm-mono"`, `"editorial-slate"`, `"executive-dark"`, or `{ "preset": "monochrome", "font": "Calibri", "colors": { "accent": "#2B5B84" } }`.
+- `mode`: `"presentation"` *(default, 11pt body)* or `"report"` *(compact, 9.5pt body)*.
+- Common slide fields: `kicker`, `title`, `subtitle`, `source`, `speakerNotes` (or `notes` string on non-diagram slides), `mode`, `theme`.
+- Inline `**bold**` is supported in bullets, paragraphs, and callouts.
 
-| type | data |
-|---|---|
-| `title` | `title, subtitle, meta, highlights: [{label, text}]` (right panel, up to 4) |
-| `section` | `title, subtitle, number` |
-| `agenda` | `items: [string \| {title, text}]` (2 columns when more than 4) |
-| `closing` | `statement, points: [string \| {title, text}]` |
+---
 
-## Content
+## 1. `title`
+Minimalist cover slide with a thin left accent bar and optional right-hand metadata rail.
+```json
+{
+  "type": "title",
+  "kicker": "Q4 ENGINEERING REVIEW",
+  "title": "Orders Platform Architecture",
+  "subtitle": "Performance, broker selection, and two-quarter roadmap",
+  "meta": "Platform Engineering · December 2026",
+  "highlights": [
+    { "label": "Scope", "text": "Checkout to fulfilment" },
+    { "label": "Decision", "text": "Select message broker" }
+  ]
+}
+```
 
-| type | data |
-|---|---|
-| `bullets` | `bullets: [..]`, optional `aside: {title, items}` |
-| `columns` (`twoColumn`, `threeColumn`) | `columns: [{label, title, text, items, stat: {value, label}}]` 2-4 cards |
-| `quote` | `quote, author, role` |
-| `codeExplain` | `code` (string or lines), `points: [string \| {title, text}]` |
-| `process` | `steps: [{title, text, items}]` 3-5, optional `callout: {label, text}` |
-| `timeline` (`roadmap`) | `phases: [{date, title, text, items, status: "now"}]` 3-5 |
+## 2. `section`
+Matte dark monochrome section divider.
+```json
+{
+  "type": "section",
+  "number": 1,
+  "title": "Current Performance",
+  "subtitle": "Throughput, tail latency, and service ownership"
+}
+```
 
-## Numbers
+## 3. `narrative`
+Single-message slide: `bullets`, `text`, or numbered `rows` (great for agendas and executive findings), plus optional `aside` card and bottom `callout`.
+```json
+{
+  "type": "narrative",
+  "kicker": "EXECUTIVE SUMMARY",
+  "title": "Three bottlenecks cap peak throughput at 2.3x average load",
+  "rows": [
+    { "title": "Synchronous checkout fan-out", "text": "Blocks on inventory lock", "stat": { "value": "310 ms", "label": "p95 latency" } },
+    { "title": "Single-region cache", "text": "Inventory misses spike during drops", "stat": { "value": "71%", "label": "checkout share" } }
+  ],
+  "callout": { "label": "Recommendation", "text": "Decouple checkout via an **async message broker** in Q1." }
+}
+```
+Or with `bullets` + `aside`:
+```json
+{
+  "type": "narrative",
+  "title": "Why we are moving to event-driven fulfilment",
+  "bullets": ["**Decouple checkout** from downstream warehouse retries", "Bound p95 latency under 200 ms"],
+  "aside": { "title": "Targets", "stats": [{ "label": "p95 target", "value": "< 200 ms" }] }
+}
+```
 
-| type | data |
-|---|---|
-| `kpi` | `stats: [{label, value, delta}]` 3-4, `chart`, optional `insights: [..]`, `insightsTitle` |
-| `chart` | `chart`, optional `insights` |
+## 4. `columns`
+2–4 vertical columns. Default `style: "hairline"` (borderless with thin vertical dividers); set `style: "card"` for subtle white cards. Supports pros/cons (`tone: "positive" | "negative"`), pricing (`stat`), or general comparisons.
+```json
+{
+  "type": "columns",
+  "title": "Trade-offs of adopting a managed broker",
+  "style": "hairline",
+  "columns": [
+    { "label": "PROS", "tone": "positive", "title": "Operational simplicity", "items": ["Zero broker patching", "Built-in multi-AZ failover"] },
+    { "label": "CONS", "tone": "negative", "title": "Cost and lock-in", "items": ["Higher per-GB egress cost", "Proprietary IAM policies"] }
+  ],
+  "callout": { "label": "Verdict", "text": "Managed wins for a 6-engineer team; revisit self-hosted above 5M msg/min." }
+}
+```
 
-`chart`: `{type: "bar"\|"hbar"\|"line"\|"area"\|"pie"\|"doughnut"\|"radar", labels: [..], series: [{name, values}], title, xTitle, yTitle, min, max, dataLabels}`. Native, editable. One series = single colour with value labels; several = legend.
+## 5. `split`
+Core 2-zone workhorse. Set `ratio` (e.g. `"45/55"`, `"40/60"`, `"60/40"`, `"35/65"`). Both `left` and `right` take a block object with `kind`:
+- `bullets`: `{ kind: "bullets", title?, items: [...], numbered? }`
+- `text`: `{ kind: "text", title?, text: "..." | [...] }`
+- `table`: `{ kind: "table", title?, columns, rows, align?, colW?, highlightCol? }`
+- `chart`: `{ kind: "chart", title?, chart: { type, labels, series, ... } }`
+- `code`: `{ kind: "code", title?, code: "..." | [...] }`
+- `scorecard`: `{ kind: "scorecard", title?, max?: 5, items: [{ name, score, highlight? }] }`
+- `stats`: `{ kind: "stats", title?, stats: [{ label, value, delta? }] }`
+- `diagram`: `{ kind: "diagram", title?, kind: "architecture"|"flow", layers|nodes }` or `{ kind: "diagram", mermaid: "..." }`
+- `image`: `{ kind: "image", title?, path: "assets/img.png", fit?: "contain"|"cover" }`
 
-## Tables and comparison
+```json
+{
+  "type": "split",
+  "title": "NATS JetStream leads on operational weight and tail latency",
+  "ratio": "42/58",
+  "left": {
+    "kind": "scorecard",
+    "title": "Weighted evaluation (1–5)",
+    "max": 5,
+    "items": [
+      { "name": "NATS JetStream", "score": 4.5, "highlight": true },
+      { "name": "Kafka (Managed)", "score": 4.1 },
+      { "name": "RabbitMQ", "score": 3.4 }
+    ]
+  },
+  "right": {
+    "kind": "chart",
+    "chart": {
+      "type": "bar",
+      "labels": ["NATS", "Kafka", "RabbitMQ"],
+      "series": [{ "name": "p99 ms", "values": [12, 28, 45] }]
+    }
+  }
+}
+```
 
-| type | data |
-|---|---|
-| `table` | `columns: [..], rows: [[..]], align: [..], colW: [..] (ratios), highlightCol, note, fontSize` |
-| `comparison` | `products: [..], rows: [{name, values: [..]} \| {group}], recommended: index, verdict: {label, text}`; optional `chart`, `insights: [..]` make it a multi-panel page |
-| `prosCons` | `pros: {title?, items}, cons: {items}, verdict`; optional extras, capped by density (low 0, medium 2, high 3): `scores` (radar chart: `{labels, series}`), `facts: {title, columns, rows, colW}`, `stats: [{label, value, delta}]`, `diagram: {kind, mode, data}`, `image: {path, fit}` |
-| `beforeAfter` | `before: {title, items}, after: {title, items}` |
-| `pricingCards` | `plans: [{name, price, unit, tagline, badge, highlight, features: [..]}]` 2-4 |
+## 6. `kpi`
+Top strip of 3–4 compact KPI tiles + bottom `chart` (or `table`) + optional right-hand `insights` bullets.
+```json
+{
+  "type": "kpi",
+  "title": "Order volume grew 54% while p95 latency fell 18%",
+  "stats": [
+    { "label": "Orders / day", "value": "182k", "delta": "+24% vs H1", "tone": "positive" },
+    { "label": "p95 latency", "value": "310 ms", "delta": "-18%", "tone": "positive" },
+    { "label": "Error rate", "value": "0.42%", "delta": "-0.1 pt", "tone": "positive" },
+    { "label": "Uptime", "value": "99.97%", "delta": "SLO 99.9%", "tone": "neutral" }
+  ],
+  "chart": {
+    "type": "line",
+    "labels": ["Jun", "Jul", "Aug", "Sep", "Oct", "Nov"],
+    "series": [{ "name": "Orders (k/day)", "values": [118, 126, 139, 151, 166, 182] }],
+    "min": 0
+  },
+  "insights": ["Peak load hits **2.3x** daily average", "Checkout drives 71% of traffic"]
+}
+```
 
-Cell values: text, number, `true` (● yes), `false` (– no), or `{text, fill, color, bold}`. Up to ~9 rows and 6 columns per slide.
+## 7. `table`
+Full-width Swiss-minimalist table (horizontal hairlines only, neutral header). Cell values can be strings, numbers, `true` (`●`), `false` (`–`), or `{ "text": "High", "tone": "negative" | "caution" | "positive" | "accent", "bold": true }`. Group divider rows use `{ "group": "Section Name" }`.
+```json
+{
+  "type": "table",
+  "title": "Two core services currently miss their latency SLO",
+  "columns": ["Service", "Owner", "p95 (ms)", "SLO", "Status"],
+  "colW": [1.8, 1.4, 1, 1, 1.1],
+  "align": ["left", "left", "right", "right", "center"],
+  "rows": [
+    ["Checkout", "Payments", "240", "250", { "text": "Healthy", "tone": "positive" }],
+    ["Orders", "Fulfilment", "310", "250", { "text": "At risk", "tone": "negative" }]
+  ]
+}
+```
 
-## Diagrams
+## 8. `timeline`
+Horizontal 3–5 phase roadmap or process flow. Set `status: "now"` on the active phase for a subtle accent highlight.
+```json
+{
+  "type": "timeline",
+  "title": "Two-quarter rollout decouples checkout without downtime",
+  "steps": [
+    { "date": "Q1 · Weeks 1–4", "title": "Shadow publish", "status": "now", "items": ["Deploy NATS cluster", "Dual-write order events"] },
+    { "date": "Q1 · Weeks 5–12", "title": "Cut over consumers", "items": ["Migrate fulfilment workers", "Verify replay & DLQ"] },
+    { "date": "Q2 · Weeks 1–8", "title": "Retire sync path", "items": ["Remove blocking RPC", "Target < 180 ms p95"] }
+  ]
+}
+```
 
-`{type: "diagram", kind, mode: "native"\|"mermaid", data, mermaid, notes: [..], notesTitle, caption}`. `notes` adds a side panel. Mermaid mode takes a `mermaid` definition string instead of `data`.
+## 9. `diagram`
+Dedicated visual slide. Supports:
+- Native layered architecture (`kind: "architecture"`, `layers: [{ name, nodes: [string | { label, sub?, highlight? }] }]`)
+- Native linear flow (`kind: "flow"`, `nodes: [string | { label, sub?, highlight? }]`)
+- Mermaid (`mermaid: "sequenceDiagram\n..."`)
+- Local image/SVG (`image: "assets/arch.svg"` or `{ path, fit }`)
+- Optional right-hand `notes: [...]` and bottom `caption`.
 
-| kind | data |
-|---|---|
-| `sequence` | `actors: [string \| {id, label}], messages: [{from, to, text, type: "sync"\|"async"\|"return"}]` (`from == to` is a self-call; sync calls open activation bars closed by the target's next return) |
-| `class` | `classes: [{name, stereotype, attrs: [..], methods: [..]}], relations: [{from, to, type: "inherit"\|"implement"\|"compose"\|"aggregate"\|"assoc"\|"depend", label}]` (`from` is the child for inherit/implement, the owner otherwise) |
-| `er` | `entities: [{name, fields: [{name, type, key: "PK"\|"FK"}]}], relations: [{from, to, card: "1:N", label}]` |
-| `state` | `states: [string \| {id, label}], transitions: [{from, to, label}]`, `"[*]"` is start/end |
-| `flow` | `nodes: [string \| {id, label, shape: "box"\|"pill"\|"diamond"\|"start"\|"end"}], edges: [{from, to, label, dashed}], dir: "LR"\|"TB"` |
-| `architecture` | `layers: [{name, nodes: [{id, label, sub}]}], edges: [{from, to, label, dashed}]` |
-
-Keep native diagrams to about 10 nodes and edges between neighbouring layers/ranks (edges skipping a rank can cross nodes). Self-loops are not drawn.
-
-## Escape hatch
-
-`{type: "html", file: "slide.html"}`: your own 720x405pt page (rules in `html2pptx.md`). Charts/tables added to `placeholder` divs need the module API; for that, call `build-deck` from your own script or use PptxGenJS directly.
-
-## Density rules
-
-- Content area is about 672 x 300pt (medium). Aim to fill 70%+ of it.
-- Labels 9pt minimum; the build warns when a panel or table may overflow.
-- Limits: 6 bullets per card, 4 columns, 5 process steps, 10 diagram nodes; table rows per density above.
-
-## Panels (mixed content)
-
-`{type: "panels", layout, panels: [...], rowFlex?, colFlex?, verdict?}`
-
-Layout string: rows `;`, columns `|`, stacked panels `/`, numbers are panel indexes. `"0|1/2"` = one tall panel left, two stacked right; `"0;1|2"` = one wide panel on top, two below. Presets: `2x1`, `3x1`, `2x2`, `1+2`, `2+1`, `1+3`, `3+1`, `1/2`, `2/1`, `3x2`. A panel's `w` / `h` are relative column / stack weights.
-
-| panel `kind` | data |
-|---|---|
-| `chart` | `chart` (same shape as above) |
-| `table` | `columns, rows, colW, align, highlightCol, maxRowH` |
-| `bullets` | `items` |
-| `text` | `text` (string or paragraphs) |
-| `stats` | `stats: [{label, value, delta}]` |
-| `diagram` | `diagram: {kind, mode, data \| mermaid}` |
-| `image` | `path` (png/jpg/gif/svg, relative to the spec) or data URI, `fit: "contain"\|"cover"` |
-| `scorecard` | `items: [{name, score, max?}]`, `max` (native bars) |
-| `chips` | `items: [string \| {name, tag: adopt\|trial\|assess\|hold}], note, points: [..]` |
-| `callout` | `label, text` |
-
-All but `callout` accept `title`. Text panels in one column share the smallest fitted font size.
-
-## Tech Insight types
-
-Storyline and tips: `insight-report.md`. All accept `kicker`, `takeaway`, `source`.
-
-| type | data |
-|---|---|
-| `insightSummary` | `findings: [{title, text, stat: {value, label}}]` 3-5, `sowhat: {label, text}` |
-| `landscape` | `categories: [{name, items: [string \| {name, tag}], note, points: [..]}]` 2-6, `legend: false` to hide the tag key |
-| `techDeepDive` | `concept: {title, text, bullets}`, `diagram` or `image`, `metrics: [{label, value}]` |
-| `benchmark` | `chart`, `table: {title, columns, rows, colW, highlightCol}`, `findings: [..]`, `method` |
-| `scorecard` | `options: [..]`, `criteria: [{name, weight, scores: [..]}]`, `scale` (default 5), `recommendation: {label, text}`. Computes weights, weighted totals and a radar chart |
-| `riskMatrix` | `risks: [{risk, likelihood, impact, mitigation, owner}]` (levels `Low`/`Medium`/`High` or 1-5), `summary`. Severity is computed and colour-coded |
-| `sources` | `items: [..]`, `columns` |
-
-## Density
-
-| | low | medium | high |
-|---|---|---|---|
-| Body text | 12-18pt | 10-16pt | 9.5-11.5pt (panels up to 13) |
-| Title / margin / gap | 22 / 28 / 14pt | 20 / 24 / 10pt | 17 / 18 / 6pt |
-| Table rows (suggested max) | 8 | 10 | 16 |
-| Extra panels on `prosCons` | 0 | 2 | 3 |
-| Use for | talks, exec decks | working decks | reports, handouts |
-
-Tokens live in `default-pptx-config.json` under `density.levels`.
+## 10. `quote`
+Minimalist pull-quote or closing statement with optional 2–3 next-step `points`.
+```json
+{
+  "type": "quote",
+  "title": "Next steps",
+  "statement": "Approve NATS JetStream and begin shadow publishing on Monday.",
+  "points": [
+    { "title": "Owner", "text": "Platform & Fulfilment squads" },
+    { "title": "Checkpoint", "text": "Shadow parity review in 4 weeks" }
+  ]
+}
+```

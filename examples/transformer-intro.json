@@ -1,0 +1,152 @@
+{
+  "title": "What Is a Transformer?",
+  "author": "pptx-enhanced v3",
+  "theme": "monochrome",
+  "mode": "presentation",
+  "slides": [
+    {
+      "type": "title",
+      "kicker": "DEEP LEARNING ARCHITECTURE",
+      "title": "What Is a Transformer?",
+      "subtitle": "How self-attention replaced recurrence and enabled modern foundation models",
+      "meta": "Introduction to Neural Architectures",
+      "highlights": [
+        { "label": "Origin", "text": "Vaswani et al., 2017 (Attention Is All You Need)" },
+        { "label": "Core idea", "text": "Attend to all tokens in parallel" },
+        { "label": "Impact", "text": "Backbone of LLMs, vision, and multimodal AI" }
+      ]
+    },
+    {
+      "type": "columns",
+      "kicker": "THE PARADIGM SHIFT",
+      "title": "Transformers replaced step-by-step recurrence with parallel attention",
+      "style": "hairline",
+      "columns": [
+        {
+          "label": "BEFORE · RNN / LSTM",
+          "tone": "negative",
+          "title": "Sequential bottleneck",
+          "items": [
+            "**One token at a time:** Training cannot parallelize across sequence length",
+            "**Fading memory:** Information compresses into a single hidden state",
+            "**Hard to scale:** Long-range dependencies vanish over hundreds of tokens"
+          ]
+        },
+        {
+          "label": "AFTER · TRANSFORMER",
+          "tone": "positive",
+          "title": "Global parallel context",
+          "items": [
+            "**Full-sequence parallelism:** All tokens process simultaneously on GPUs",
+            "**Direct token paths:** Any two words interact in O(1) path length",
+            "**Predictable scaling:** Quality improves smoothly with data and compute"
+          ]
+        }
+      ],
+      "callout": {
+        "label": "Breakthrough",
+        "text": "Removing recurrence unlocked **orders-of-magnitude larger** training runs on modern accelerators."
+      }
+    },
+    {
+      "type": "diagram",
+      "kicker": "ARCHITECTURE",
+      "title": "A Transformer stacks attention and feed-forward blocks with residual paths",
+      "kind": "architecture",
+      "layers": [
+        {
+          "name": "Input",
+          "nodes": [
+            { "label": "Token Embeddings", "sub": "Map IDs to vectors" },
+            { "label": "Positional Encoding", "sub": "Inject token order (RoPE / sin-cos)" }
+          ]
+        },
+        {
+          "name": "Mix",
+          "nodes": [
+            { "label": "Multi-Head Self-Attention", "sub": "Context routing across tokens", "highlight": true }
+          ]
+        },
+        {
+          "name": "Refine",
+          "nodes": [
+            { "label": "Add & LayerNorm", "sub": "Residual stability" },
+            { "label": "Feed-Forward MLP", "sub": "Per-token nonlinear transform" }
+          ]
+        },
+        {
+          "name": "Output",
+          "nodes": [
+            { "label": "Linear + Softmax", "sub": "Next-token probabilities" }
+          ]
+        }
+      ],
+      "notes": [
+        "**Positional info** is added upfront because attention itself is order-agnostic",
+        "**Multi-head attention** runs several subspaces in parallel to capture syntax and semantics",
+        "**Repeated N times** (e.g. 32–128 stacked layers) to build deep representations"
+      ],
+      "caption": "Simplified anatomy of a modern decoder-style Transformer block"
+    },
+    {
+      "type": "split",
+      "kicker": "CORE MECHANISM",
+      "title": "Self-attention scores every token against every other token in one matrix pass",
+      "ratio": "52/48",
+      "left": {
+        "kind": "code",
+        "title": "scaled_dot_product_attention.py",
+        "code": [
+          "def attention(X, W_q, W_k, W_v):",
+          "    Q = X @ W_q          # what I am looking for",
+          "    K = X @ W_k          # what I contain",
+          "    V = X @ W_v          # what I pass forward",
+          "",
+          "    scores = (Q @ K.T) / sqrt(d_k)",
+          "    weights = softmax(scores, axis=-1)",
+          "    return weights @ V"
+        ]
+      },
+      "right": {
+        "kind": "bullets",
+        "title": "How Q, K, V work together",
+        "numbered": true,
+        "items": [
+          "**Query & Key dot product** measures how relevant every other token is to the current token",
+          "**Scaling by √d_k** keeps dot products well-conditioned before softmax",
+          "**Weighted sum of Values** blends relevant context into an updated token representation"
+        ]
+      },
+      "callout": {
+        "label": "Complexity",
+        "text": "Attention is **O(N²)** in sequence length N — motivating FlashAttention and KV caching."
+      }
+    },
+    {
+      "type": "table",
+      "kicker": "MODEL FAMILIES",
+      "title": "Three Transformer variants cover understanding, generation, and translation",
+      "columns": ["Family", "Attention Mask", "Primary Strength", "Well-Known Examples"],
+      "colW": [1.5, 1.4, 2.2, 1.9],
+      "align": ["left", "left", "left", "left"],
+      "highlightCol": 0,
+      "rows": [
+        ["Encoder-only", "Bidirectional", "Embeddings, classification, retrieval", "BERT, RoBERTa, ModernBERT"],
+        ["Decoder-only", "Causal (left-to-right)", "Open-ended generation, chat, coding, reasoning", "Gemini, GPT, Claude, Llama"],
+        ["Encoder–Decoder", "Bi + Causal cross", "Seq-to-seq translation, summarization", "T5, BART, Whisper"]
+      ],
+      "source": "Most frontier LLMs converge on decoder-only architectures for unified next-token pretraining."
+    },
+    {
+      "type": "quote",
+      "kicker": "SUMMARY",
+      "title": "Why Transformers matter",
+      "statement": "By turning sequence modeling into parallel matrix multiplication, Transformers made intelligence scale with compute.",
+      "points": [
+        { "title": "Parallel training", "text": "Processes entire context windows at once instead of token by token" },
+        { "title": "Rich context", "text": "Self-attention links distant concepts directly across thousands of tokens" },
+        { "title": "Universal backbone", "text": "Generalizes cleanly across text, code, images, audio, and video" }
+      ]
+    }
+  ]
+}

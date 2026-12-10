@@ -1,11 +1,14 @@
 {
   "name": "pptx-generator-enhanced",
-  "version": "2.0.0",
-  "description": "Compact PowerPoint deck builder: JSON spec to editable pptx with tables, comparisons, charts and native technical diagrams",
+  "version": "3.0.0",
+  "description": "Minimalist monochrome PowerPoint deck builder: JSON spec to native editable .pptx via pure PptxGenJS",
   "dependencies": {
-    "playwright": "^1.57.0",
+    "jszip": "^3.10.1",
     "pptxgenjs": "^4.0.1",
     "sharp": "^0.34.5"
+  },
+  "optionalDependencies": {
+    "playwright": "^1.57.0"
   },
   "scripts": {
     "install-browsers": "npx playwright install chromium",

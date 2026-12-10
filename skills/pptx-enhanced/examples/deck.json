@@ -1,972 +1,207 @@
 {
- "title": "Orders Platform Review",
- "slides": [
-  {
-   "type": "title",
-   "title": "Orders Platform Review",
-   "subtitle": "Architecture, performance and vendor choice",
-   "meta": "Engineering | Q4 planning",
-   "highlights": [
+  "title": "Orders Platform Review",
+  "author": "Platform Engineering",
+  "theme": "monochrome",
+  "mode": "presentation",
+  "slides": [
     {
-     "label": "SCOPE",
-     "text": "Checkout to fulfilment"
-    },
-    {
-     "label": "DECISION",
-     "text": "Pick a message broker"
-    },
-    {
-     "label": "OUTCOME",
-     "text": "Roadmap for 2 quarters"
-    }
-   ]
-  },
-  {
-   "type": "agenda",
-   "title": "Agenda",
-   "items": [
-    {
-     "title": "Where we are",
-     "text": "KPIs and trend"
-    },
-    {
-     "title": "How it works",
-     "text": "Flows and data model"
-    },
-    {
-     "title": "Architecture",
-     "text": "Layers and dependencies"
-    },
-    {
-     "title": "Choosing a broker",
-     "text": "Comparison and trade-offs"
-    },
-    {
-     "title": "Pricing options",
-     "text": "Plans for rollout"
-    },
-    {
-     "title": "Roadmap",
-     "text": "Next two quarters"
-    }
-   ]
-  },
-  {
-   "type": "kpi",
-   "title": "Orders are growing, latency is not",
-   "subtitle": "Last 6 months",
-   "stats": [
-    {
-     "label": "Orders / day",
-     "value": "182k",
-     "delta": "+24% vs H1"
-    },
-    {
-     "label": "p95 latency",
-     "value": "310 ms",
-     "delta": "-18%"
-    },
-    {
-     "label": "Error rate",
-     "value": "0.42%",
-     "delta": "-0.1 pt"
-    },
-    {
-     "label": "Uptime",
-     "value": "99.97%",
-     "delta": "SLO 99.9%"
-    }
-   ],
-   "chart": {
-    "type": "line",
-    "labels": [
-     "Jun",
-     "Jul",
-     "Aug",
-     "Sep",
-     "Oct",
-     "Nov"
-    ],
-    "series": [
-     {
-      "name": "Orders (k/day)",
-      "values": [
-       118,
-       126,
-       139,
-       151,
-       166,
-       182
+      "type": "title",
+      "kicker": "Q4 ENGINEERING REVIEW",
+      "title": "Orders Platform Review",
+      "subtitle": "Performance baseline, broker selection, and two-quarter rollout",
+      "meta": "Platform Engineering · Q4 Planning",
+      "highlights": [
+        { "label": "Scope", "text": "Checkout to fulfilment pipeline" },
+        { "label": "Decision", "text": "Select async message broker" },
+        { "label": "Outcome", "text": "Zero-downtime Q1–Q2 roadmap" }
       ]
-     }
-    ],
-    "title": "Daily orders (thousands)",
-    "min": 0
-   },
-   "insights": [
-    "Peak load is **2.3x** the daily average",
-    "Checkout drives 71% of traffic",
-    "Queue depth is the main scaling limit"
-   ]
-  },
-  {
-   "type": "table",
-   "title": "Service ownership and SLOs",
-   "subtitle": "Seven core services",
-   "columns": [
-    "Service",
-    "Owner",
-    "Language",
-    "p95 (ms)",
-    "SLO",
-    "Status"
-   ],
-   "colW": [
-    1.6,
-    1.2,
-    1,
-    0.8,
-    0.8,
-    1
-   ],
-   "rows": [
-    [
-     "Checkout",
-     "Payments",
-     "Java",
-     "240",
-     "99.95%",
-     "Healthy"
-    ],
-    [
-     "Catalog",
-     "Discovery",
-     "Go",
-     "90",
-     "99.9%",
-     "Healthy"
-    ],
-    [
-     "Inventory",
-     "Supply",
-     "Go",
-     "130",
-     "99.9%",
-     {
-      "text": "At risk",
-      "color": "#9A6700",
-      "bold": true
-     }
-    ],
-    [
-     "Pricing",
-     "Discovery",
-     "Kotlin",
-     "160",
-     "99.9%",
-     "Healthy"
-    ],
-    [
-     "Orders",
-     "Fulfilment",
-     "Java",
-     "310",
-     "99.95%",
-     {
-      "text": "At risk",
-      "color": "#9A6700",
-      "bold": true
-     }
-    ],
-    [
-     "Shipping",
-     "Fulfilment",
-     "Python",
-     "280",
-     "99.5%",
-     "Healthy"
-    ],
-    [
-     "Notifications",
-     "Growth",
-     "Node",
-     "75",
-     "99%",
-     "Healthy"
-    ]
-   ],
-   "align": [
-    "left",
-    "left",
-    "left",
-    "center",
-    "center",
-    "center"
-   ],
-   "note": "Latency measured at the gateway over the last 30 days."
-  },
-  {
-   "type": "diagram",
-   "title": "Place order: sequence",
-   "subtitle": "Happy path through checkout",
-   "kind": "sequence",
-   "mode": "native",
-   "data": {
-    "actors": [
-     "Client",
-     "Gateway",
-     "Orders",
-     "Payments",
-     "Broker"
-    ],
-    "messages": [
-     {
-      "from": "Client",
-      "to": "Gateway",
-      "text": "POST /orders"
-     },
-     {
-      "from": "Gateway",
-      "to": "Orders",
-      "text": "createOrder()"
-     },
-     {
-      "from": "Orders",
-      "to": "Payments",
-      "text": "authorize(card)"
-     },
-     {
-      "from": "Payments",
-      "to": "Orders",
-      "text": "approved",
-      "type": "return"
-     },
-     {
-      "from": "Orders",
-      "to": "Orders",
-      "text": "persist order"
-     },
-     {
-      "from": "Orders",
-      "to": "Broker",
-      "text": "OrderPlaced",
-      "type": "async"
-     },
-     {
-      "from": "Orders",
-      "to": "Gateway",
-      "text": "201 Created",
-      "type": "return"
-     },
-     {
-      "from": "Gateway",
-      "to": "Client",
-      "text": "order id",
-      "type": "return"
-     }
-    ]
-   },
-   "notes": [
-    "Payment is **synchronous**",
-    "Fulfilment is **async** via the broker",
-    "Failures roll back before the event"
-   ],
-   "notesTitle": "Key points"
-  },
-  {
-   "type": "diagram",
-   "title": "Domain model: class diagram",
-   "kind": "class",
-   "mode": "native",
-   "data": {
-    "classes": [
-     {
-      "name": "Order",
-      "attrs": [
-       "- id: UUID",
-       "- status: Status",
-       "- total: Money"
+    },
+    {
+      "type": "narrative",
+      "kicker": "AGENDA",
+      "title": "Four questions guide today's architecture decision",
+      "rows": [
+        { "title": "Where we stand", "text": "Throughput growth, tail latency, and SLO status across core services" },
+        { "title": "Target architecture", "text": "Decoupling synchronous checkout fan-out with an event backbone" },
+        { "title": "Broker evaluation", "text": "Benchmarking NATS JetStream, Managed Kafka, and RabbitMQ" },
+        { "title": "Rollout plan", "text": "Phased two-quarter migration with shadow parity checks" }
+      ]
+    },
+    {
+      "type": "section",
+      "number": 1,
+      "title": "Current Performance",
+      "subtitle": "Volume is accelerating while synchronous RPC chains cap headroom"
+    },
+    {
+      "type": "kpi",
+      "kicker": "TELEMETRY",
+      "title": "Daily orders grew 54% in six months while p95 latency fell 18%",
+      "subtitle": "Production metrics · Jun–Nov",
+      "stats": [
+        { "label": "Orders / day", "value": "182k", "delta": "+24% vs H1", "tone": "positive" },
+        { "label": "p95 latency", "value": "310 ms", "delta": "-18% vs Jun", "tone": "positive" },
+        { "label": "Error rate", "value": "0.42%", "delta": "-0.10 pt", "tone": "positive" },
+        { "label": "Uptime", "value": "99.97%", "delta": "SLO 99.9%", "tone": "neutral" }
       ],
-      "methods": [
-       "+ place()",
-       "+ cancel()"
-      ]
-     },
-     {
-      "name": "OrderLine",
-      "attrs": [
-       "- sku: String",
-       "- qty: int"
+      "chart": {
+        "type": "line",
+        "title": "Daily orders (thousands)",
+        "labels": ["Jun", "Jul", "Aug", "Sep", "Oct", "Nov"],
+        "series": [{ "name": "Orders (k/day)", "values": [118, 126, 139, 151, 166, 182] }],
+        "min": 0
+      },
+      "insights": [
+        "**Peak load hits 2.3x** the daily average during flash drops",
+        "**Checkout drives 71%** of synchronous downstream RPC traffic",
+        "**Queue depth** is now the primary scaling ceiling"
       ],
-      "methods": [
-       "+ subtotal(): Money"
-      ]
-     },
-     {
-      "name": "Payment",
-      "stereotype": "interface",
-      "attrs": [],
-      "methods": [
-       "+ authorize(): Result"
-      ]
-     },
-     {
-      "name": "CardPayment",
-      "attrs": [
-       "- token: String"
+      "source": "Source: Prometheus production metrics, Nov 2026"
+    },
+    {
+      "type": "table",
+      "kicker": "SERVICE HEALTH",
+      "title": "Orders and Inventory are the only services missing latency SLOs",
+      "columns": ["Service", "Owner", "Language", "p95 (ms)", "SLO (ms)", "Status"],
+      "colW": [1.6, 1.4, 1.1, 0.9, 0.9, 1.1],
+      "align": ["left", "left", "left", "right", "right", "center"],
+      "rows": [
+        ["Checkout", "Payments", "Go", "240", "250", { "text": "Healthy", "tone": "positive" }],
+        ["Catalog", "Discovery", "Go", "90", "150", { "text": "Healthy", "tone": "positive" }],
+        ["Inventory", "Supply", "Java", "195", "150", { "text": "At risk", "tone": "caution" }],
+        ["Orders", "Fulfilment", "Go", "310", "250", { "text": "Breach", "tone": "negative" }],
+        ["Shipping", "Fulfilment", "Python", "220", "300", { "text": "Healthy", "tone": "positive" }],
+        ["Pricing", "Discovery", "Rust", "75", "120", { "text": "Healthy", "tone": "positive" }]
       ],
-      "methods": [
-       "+ authorize(): Result"
-      ]
-     },
-     {
-      "name": "WalletPayment",
-      "attrs": [
-       "- walletId: String"
+      "callout": { "label": "Root cause", "text": "Orders waits synchronously on **Inventory lock** and **Shipping label** calls before acknowledging checkout." }
+    },
+    {
+      "type": "diagram",
+      "kicker": "TARGET ARCHITECTURE",
+      "title": "Introducing an async event backbone decouples checkout from fulfilment",
+      "kind": "architecture",
+      "layers": [
+        { "name": "Edge", "nodes": [{ "label": "Web & Mobile", "sub": "HTTPS / GraphQL" }, { "label": "API Gateway", "sub": "Rate limit & auth" }] },
+        { "name": "Core", "nodes": [{ "label": "Checkout Service", "sub": "Fast ack (< 150 ms)", "highlight": true }, { "label": "Order Store", "sub": "PostgreSQL" }] },
+        { "name": "Backbone", "nodes": [{ "label": "Event Broker", "sub": "Durable streams + DLQ", "highlight": true }] },
+        { "name": "Workers", "nodes": [{ "label": "Inventory Worker" }, { "label": "Shipping Worker" }, { "label": "Notifications" }] }
       ],
-      "methods": [
-       "+ authorize(): Result"
-      ]
-     },
-     {
-      "name": "Customer",
-      "attrs": [
-       "- id: UUID",
-       "- email: String"
+      "notes": [
+        "**Checkout** writes the order and publishes one immutable event",
+        "**Downstream workers** consume independently with bounded retries",
+        "**Replayable streams** simplify incident recovery"
       ],
-      "methods": []
-     }
-    ],
-    "relations": [
-     {
-      "from": "Order",
-      "to": "OrderLine",
-      "type": "compose"
-     },
-     {
-      "from": "Order",
-      "to": "Payment",
-      "type": "depend"
-     },
-     {
-      "from": "CardPayment",
-      "to": "Payment",
-      "type": "implement"
-     },
-     {
-      "from": "WalletPayment",
-      "to": "Payment",
-      "type": "implement"
-     },
-     {
-      "from": "Customer",
-      "to": "Order",
-      "type": "assoc"
-     }
-    ]
-   }
-  },
-  {
-   "type": "diagram",
-   "title": "Platform architecture",
-   "subtitle": "Layers and main dependencies",
-   "kind": "architecture",
-   "mode": "native",
-   "data": {
-    "layers": [
-     {
-      "name": "Clients",
-      "nodes": [
-       {
-        "id": "web",
-        "label": "Web app"
-       },
-       {
-        "id": "mob",
-        "label": "Mobile app"
-       },
-       {
-        "id": "part",
-        "label": "Partner API"
-       }
-      ]
-     },
-     {
-      "name": "Edge",
-      "nodes": [
-       {
-        "id": "gw",
-        "label": "API gateway",
-        "sub": "auth, rate limits"
-       }
-      ]
-     },
-     {
-      "name": "Services",
-      "nodes": [
-       {
-        "id": "ord",
-        "label": "Orders"
-       },
-       {
-        "id": "pay",
-        "label": "Payments"
-       },
-       {
-        "id": "inv",
-        "label": "Inventory"
-       },
-       {
-        "id": "ship",
-        "label": "Shipping"
-       }
-      ]
-     },
-     {
-      "name": "Data",
-      "nodes": [
-       {
-        "id": "pg",
-        "label": "PostgreSQL"
-       },
-       {
-        "id": "bus",
-        "label": "Message broker"
-       },
-       {
-        "id": "cache",
-        "label": "Redis"
-       }
-      ]
-     }
-    ],
-    "edges": [
-     {
-      "from": "web",
-      "to": "gw"
-     },
-     {
-      "from": "mob",
-      "to": "gw"
-     },
-     {
-      "from": "part",
-      "to": "gw"
-     },
-     {
-      "from": "gw",
-      "to": "ord"
-     },
-     {
-      "from": "ord",
-      "to": "pay"
-     },
-     {
-      "from": "ord",
-      "to": "pg"
-     },
-     {
-      "from": "ord",
-      "to": "bus"
-     },
-     {
-      "from": "inv",
-      "to": "cache"
-     },
-     {
-      "from": "ship",
-      "to": "bus",
-      "dashed": true
-     }
-    ]
-   }
-  },
-  {
-   "type": "diagram",
-   "title": "Order lifecycle: state machine",
-   "kind": "state",
-   "mode": "native",
-   "data": {
-    "states": [
-     {
-      "id": "Created"
-     },
-     {
-      "id": "Paid"
-     },
-     {
-      "id": "Packed"
-     },
-     {
-      "id": "Shipped"
-     },
-     {
-      "id": "Delivered"
-     },
-     {
-      "id": "Cancelled"
-     }
-    ],
-    "transitions": [
-     {
-      "from": "[*]",
-      "to": "Created"
-     },
-     {
-      "from": "Created",
-      "to": "Paid",
-      "label": "payment ok"
-     },
-     {
-      "from": "Paid",
-      "to": "Packed",
-      "label": "picked"
-     },
-     {
-      "from": "Packed",
-      "to": "Shipped",
-      "label": "handover"
-     },
-     {
-      "from": "Shipped",
-      "to": "Delivered"
-     },
-     {
-      "from": "Delivered",
-      "to": "[*]"
-     },
-     {
-      "from": "Created",
-      "to": "Cancelled",
-      "label": "timeout"
-     }
-    ]
-   },
-   "caption": "Native shapes: every box and arrow is editable in PowerPoint."
-  },
-  {
-   "type": "diagram",
-   "title": "Data model: ER diagram",
-   "kind": "er",
-   "mode": "native",
-   "data": {
-    "entities": [
-     {
-      "name": "customers",
-      "fields": [
-       {
-        "key": "PK",
-        "name": "id",
-        "type": "uuid"
-       },
-       {
-        "name": "email",
-        "type": "text"
-       },
-       {
-        "name": "created_at",
-        "type": "timestamp"
-       }
-      ]
-     },
-     {
-      "name": "orders",
-      "fields": [
-       {
-        "key": "PK",
-        "name": "id",
-        "type": "uuid"
-       },
-       {
-        "key": "FK",
-        "name": "customer_id",
-        "type": "uuid"
-       },
-       {
-        "name": "status",
-        "type": "text"
-       },
-       {
-        "name": "total",
-        "type": "numeric"
-       }
-      ]
-     },
-     {
-      "name": "order_lines",
-      "fields": [
-       {
-        "key": "PK",
-        "name": "id",
-        "type": "uuid"
-       },
-       {
-        "key": "FK",
-        "name": "order_id",
-        "type": "uuid"
-       },
-       {
-        "key": "FK",
-        "name": "sku",
-        "type": "text"
-       },
-       {
-        "name": "qty",
-        "type": "int"
-       }
-      ]
-     },
-     {
-      "name": "products",
-      "fields": [
-       {
-        "key": "PK",
-        "name": "sku",
-        "type": "text"
-       },
-       {
-        "name": "title",
-        "type": "text"
-       },
-       {
-        "name": "price",
-        "type": "numeric"
-       }
-      ]
-     }
-    ],
-    "relations": [
-     {
-      "from": "customers",
-      "to": "orders",
-      "card": "1:N"
-     },
-     {
-      "from": "orders",
-      "to": "order_lines",
-      "card": "1:N"
-     },
-     {
-      "from": "products",
-      "to": "order_lines",
-      "card": "1:N"
-     }
-    ]
-   }
-  },
-  {
-   "type": "diagram",
-   "title": "Retry flow (Mermaid)",
-   "subtitle": "Rendered with Mermaid for complex layouts",
-   "kind": "flow",
-   "mode": "mermaid",
-   "mermaid": "flowchart LR\n  A[Consume event] --> B{Valid?}\n  B -- yes --> C[Process]\n  B -- no --> D[Dead letter queue]\n  C --> E{Success?}\n  E -- yes --> F[Ack]\n  E -- no --> G[Retry with backoff]\n  G --> C\n  G -. max attempts .-> D"
-  },
-  {
-   "type": "comparison",
-   "title": "Message broker comparison",
-   "subtitle": "Scored against our requirements",
-   "recommended": 1,
-   "products": [
-    "Kafka",
-    "RabbitMQ",
-    "SQS + SNS",
-    "Pulsar"
-   ],
-   "rows": [
-    {
-     "group": "Capabilities"
+      "caption": "Proposed 4-tier event-driven architecture for Q1–Q2 rollout"
     },
     {
-     "name": "Ordering guarantees",
-     "values": [
-      true,
-      "Per queue",
-      "FIFO only",
-      true
-     ]
+      "type": "split",
+      "kicker": "BROKER EVALUATION",
+      "title": "NATS JetStream leads on tail latency and operational simplicity",
+      "ratio": "44/56",
+      "left": {
+        "kind": "scorecard",
+        "title": "Weighted score (out of 5)",
+        "max": 5,
+        "items": [
+          { "name": "NATS JetStream", "score": 4.5, "highlight": true },
+          { "name": "Managed Kafka", "score": 4.1 },
+          { "name": "RabbitMQ", "score": 3.4 },
+          { "name": "Redis Streams", "score": 3.1 }
+        ]
+      },
+      "right": {
+        "kind": "chart",
+        "title": "End-to-end p99 publish-to-consume latency (ms)",
+        "chart": {
+          "type": "bar",
+          "labels": ["NATS", "Kafka", "RabbitMQ", "Redis"],
+          "series": [{ "name": "p99 latency (ms)", "values": [12, 28, 45, 19] }],
+          "min": 0
+        }
+      },
+      "callout": { "label": "Decision", "text": "Adopt **NATS JetStream**; revisit Kafka only if analytics fan-out exceeds 5M msg/min." }
     },
     {
-     "name": "Replay events",
-     "values": [
-      true,
-      false,
-      false,
-      true
-     ]
+      "type": "columns",
+      "kicker": "TRADE-OFFS",
+      "title": "NATS JetStream trades ecosystem breadth for low operational overhead",
+      "style": "hairline",
+      "columns": [
+        {
+          "label": "STRENGTHS",
+          "tone": "positive",
+          "title": "Lean & fast",
+          "items": [
+            "**Single static binary** runs in 3-node Raft quorum",
+            "**Sub-15 ms p99** latency under 3x burst load",
+            "**Built-in replay** and per-consumer ack policies"
+          ]
+        },
+        {
+          "label": "RISKS TO MANAGE",
+          "tone": "negative",
+          "title": "Smaller connector ecosystem",
+          "items": [
+            "**Fewer off-the-shelf** warehouse sink connectors",
+            "**Team ramp-up** required on stream retention tuning",
+            "**Strict payload limits** (1 MB default) require slim events"
+          ]
+        }
+      ]
     },
     {
-     "name": "Throughput",
-     "values": [
-      "Very high",
-      "Medium",
-      "High",
-      "Very high"
-     ]
+      "type": "split",
+      "kicker": "IMPLEMENTATION",
+      "title": "Outbox publishing guarantees at-least-once delivery in 12 lines",
+      "ratio": "56/44",
+      "left": {
+        "kind": "code",
+        "title": "publishOrder.go",
+        "code": [
+          "func PublishOrder(ctx context.Context, js nats.JetStreamContext, o Order) error {",
+          "  payload, err := json.Marshal(o)",
+          "  if err != nil { return err }",
+          "  _, err = js.Publish(",
+          "    \"orders.created\",",
+          "    payload,",
+          "    nats.MsgId(o.ID), // idempotent dedupe window",
+          "  )",
+          "  return err",
+          "}"
+        ]
+      },
+      "right": {
+        "kind": "bullets",
+        "title": "Key safeguards",
+        "numbered": true,
+        "items": [
+          "**Deterministic MsgId** deduplicates retried checkout writes within a 2-minute window",
+          "**Transactional outbox** prevents lost events if the broker briefly blips",
+          "**Dead-letter subject** captures poison messages after 5 exponential retries"
+        ]
+      }
     },
     {
-     "group": "Operations"
+      "type": "timeline",
+      "kicker": "ROADMAP",
+      "title": "Two-quarter rollout decouples checkout without customer impact",
+      "steps": [
+        { "date": "Q1 · W1–W4", "title": "Shadow publish", "status": "now", "items": ["Provision 3-node cluster", "Dual-write order events", "Verify 100% parity"] },
+        { "date": "Q1 · W5–W10", "title": "Migrate consumers", "items": ["Cut over Notifications", "Move Shipping to async", "Load-test 3x burst"] },
+        { "date": "Q2 · W1–W6", "title": "Decouple Inventory", "items": ["Async reservation ledger", "Enable DLQ alerting"] },
+        { "date": "Q2 · W7–W12", "title": "Retire sync RPC", "items": ["Remove blocking path", "Lock < 180 ms p95 SLO"] }
+      ]
     },
     {
-     "name": "Managed offering",
-     "values": [
-      true,
-      true,
-      true,
-      "Partial"
-     ]
-    },
-    {
-     "name": "Ops effort",
-     "values": [
-      "High",
-      "Medium",
-      "Low",
-      "High"
-     ]
-    },
-    {
-     "name": "Monthly cost (est.)",
-     "values": [
-      "$2.4k",
-      "$1.1k",
-      "$0.9k",
-      "$2.8k"
-     ]
+      "type": "quote",
+      "kicker": "NEXT STEPS",
+      "title": "Decision requested",
+      "statement": "Approve NATS JetStream for the Orders backbone and kick off shadow publishing on Monday.",
+      "points": [
+        { "title": "Owner", "text": "Platform & Fulfilment squads (2 engineers)" },
+        { "title": "Budget", "text": "$1,400 / mo across 3 AZs (60% less than Managed Kafka)" },
+        { "title": "Checkpoint", "text": "Shadow parity sign-off at end of Week 4" }
+      ]
     }
-   ],
-   "verdict": {
-    "label": "VERDICT",
-    "text": "**RabbitMQ** fits today's load with the least effort; revisit Kafka if replay becomes a requirement."
-   }
-  },
-  {
-   "type": "prosCons",
-   "title": "RabbitMQ: trade-offs vs Kafka and SQS",
-   "subtitle": "Weighted by our requirements",
-   "pros": {
-    "items": [
-     "Mature, well understood by the team",
-     "Flexible routing (topic, fanout, headers)",
-     "Managed service on every cloud",
-     "Lowest migration effort: about 3 weeks",
-     "Sub-10 ms latency at current load"
-    ]
-   },
-   "cons": {
-    "items": [
-     "No native event replay",
-     "Ceiling near 50k msg/s per node",
-     "Clustering needs careful tuning",
-     "Fewer stream-processing integrations"
-    ]
-   },
-   "scores": {
-    "labels": [
-     "Throughput",
-     "Ordering",
-     "Replay",
-     "Ops effort",
-     "Cost",
-     "Team skills"
-    ],
-    "series": [
-     {
-      "name": "RabbitMQ",
-      "values": [
-       3,
-       4,
-       2,
-       4,
-       4,
-       5
-      ]
-     },
-     {
-      "name": "Kafka",
-      "values": [
-       5,
-       5,
-       5,
-       2,
-       2,
-       2
-      ]
-     },
-     {
-      "name": "SQS",
-      "values": [
-       4,
-       3,
-       1,
-       5,
-       5,
-       3
-      ]
-     }
-    ]
-   },
-   "facts": {
-    "title": "Key facts",
-    "columns": [
-     "Metric",
-     "RabbitMQ",
-     "Kafka"
-    ],
-    "colW": [
-     1.4,
-     1,
-     1
-    ],
-    "rows": [
-     [
-      "Peak msg/s",
-      "50k",
-      "1M+"
-     ],
-     [
-      "p99 latency",
-      "8 ms",
-      "25 ms"
-     ],
-     [
-      "Ops effort",
-      "0.5 FTE",
-      "1.5 FTE"
-     ],
-     [
-      "Monthly cost",
-      "$1.1k",
-      "$2.4k"
-     ],
-     [
-      "Replay",
-      "Outbox",
-      "Native"
-     ]
-    ]
-   },
-   "verdict": {
-    "label": "DECISION",
-    "text": "Adopt **RabbitMQ** now, with an outbox table to allow replay later."
-   },
-   "density": "high",
-   "stats": [
-    {
-     "label": "Weighted score",
-     "value": "4.0 / 5",
-     "delta": "Kafka 3.1, SQS 3.8"
-    },
-    {
-     "label": "Migration",
-     "value": "3 weeks"
-    },
-    {
-     "label": "Monthly cost",
-     "value": "$1.1k",
-     "delta": "-54% vs Kafka"
-    }
-   ]
-  },
-  {
-   "type": "pricingCards",
-   "title": "Rollout options",
-   "subtitle": "Per month, estimates",
-   "plans": [
-    {
-     "name": "Pilot",
-     "price": "$0.9k",
-     "unit": "per month",
-     "features": [
-      "One region",
-      "Orders and Payments only",
-      "Business-hours support"
-     ]
-    },
-    {
-     "name": "Standard",
-     "price": "$1.1k",
-     "unit": "per month",
-     "badge": "Recommended",
-     "highlight": true,
-     "features": [
-      "Two regions",
-      "All core services",
-      "24/7 on-call",
-      "Weekly capacity review"
-     ]
-    },
-    {
-     "name": "Scale",
-     "price": "$2.4k",
-     "unit": "per month",
-     "features": [
-      "Three regions",
-      "Event replay",
-      "Dedicated SRE",
-      "Quarterly game days"
-     ]
-    }
-   ]
-  },
-  {
-   "type": "timeline",
-   "title": "Roadmap",
-   "subtitle": "Next two quarters",
-   "phases": [
-    {
-     "date": "Dec",
-     "title": "Foundations",
-     "items": [
-      "Outbox table",
-      "Broker staging"
-     ],
-     "status": "now"
-    },
-    {
-     "date": "Jan",
-     "title": "Migrate",
-     "items": [
-      "Orders events",
-      "Dual-write checks"
-     ]
-    },
-    {
-     "date": "Feb",
-     "title": "Cut over",
-     "items": [
-      "Payments events",
-      "Retire old queue"
-     ]
-    },
-    {
-     "date": "Mar",
-     "title": "Optimise",
-     "items": [
-      "Autoscaling",
-      "Replay tooling"
-     ]
-    }
-   ]
-  },
-  {
-   "type": "closing",
-   "title": "Summary",
-   "statement": "Stay on RabbitMQ now, design for replay later.",
-   "points": [
-    {
-     "title": "Reliability",
-     "text": "Fix the two at-risk services first."
-    },
-    {
-     "title": "Cost",
-     "text": "About $1.1k a month for the standard rollout."
-    },
-    {
-     "title": "Next step",
-     "text": "Approve the December foundations work."
-    }
-   ]
-  }
- ]
+  ]
 }
